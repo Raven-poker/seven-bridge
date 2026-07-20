@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>セブンブリッジ</title>
+<style>
+:root {
+  --felt: #1b4332;
+  --felt2: #2d6a4f;
+  --gold: #f4a261;
+  --red: #c0392b;
+  --card-w: 58px;
+  --card-h: 87px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--felt); color: #fff; font-family: 'Segoe UI', sans-serif; min-height: 100vh; overflow-x: hidden; }
+
+/* ── CARD ── */
+.card {
+  width: var(--card-w); height: var(--card-h);
+  background: #fff; border-radius: 7px; border: 1.5px solid #ccc;
+  display: inline-flex; flex-direction: column; justify-content: space-between;
+  padding: 4px 5px; cursor: pointer; user-select: none;
+  transition: transform .13s, box-shadow .13s;
+  box-shadow: 1px 2px 5px rgba(0,0,0,.35); flex-shrink: 0;
+  position: relative;
+}
+.card:hover { transform: translateY(-5px); }
+.card.selected { transform: translateY(-14px); box-shadow: 0 6px 18px rgba(255,215,0,.8); border-color: gold; }
+.card .cr { font-size: 11px; font-weight: 800; line-height: 1.1; }
+.card .cs { font-size: 22px; text-align: center; }
+.card .cb { font-size: 11px; font-weight: 800; transform: rotate(180deg); line-height: 1.1; }
+.card.red { color: var(--red); }
+.card.black { color: #111; }
+.card.jok { color: #7d3c98; }
+.card.jok .cs { font-size: 13px; }
+.card.back {
+  background: repeating-linear-gradient(45deg, #1a3a5c, #1a3a5c 5px, #2a5a8c 5px, #2a5a8c 10px);
+  cursor: default;
+}
+.card.back:hover { transform: none; }
+.card.sm { --card-w: 38px; --card-h: 56px; }
+.card.sm .cr { font-size: 9px; }
+.card.sm .cs { font-size: 14px; }
+.card.sm .cb { font-size: 9px; }
+.card.sm:hover { transform: translateY(-3px); }
+.card.sm.selected { transform: translateY(-8px); }
+.card.addable { border-color: #27ae60; box-shadow: 0 0 8px rgba(39,174,96,.6); }
+.card.pile-top { cursor: pointer; }
+.card.pile-top:hover { transform: translateY(-4px) scale(1.05); }
+
+/* ── LAYOUT ── */
+.table {
+  display: grid;
+  grid-template-columns: 1fr 190px;
+  grid-template-rows: auto 1fr auto auto;
+  gap: 6px; padding: 6px;
+  min-height: 100vh;
+}
+.main { grid-column: 1; display: flex; flex-direction: column; gap: 6px; }
+.sidebar { grid-column: 2; grid-row: 1 / 5; display: flex; flex-direction: column; gap: 6px; }
+
+.player-box {
+  background: rgba(0,0,0,.22); border-radius: 8px; padding: 8px;
+  border: 1.5px solid transparent;
+}
+.player-box.active { border-color: var(--gold); background: rgba(244,162,97,.1); }
+.player-box.dropped { opacity: .5; }
+.pname { font-size: 12px; color: var(--gold); font-weight: 700; margin-bottom: 5px; display: flex; align-items: center; gap: 6px; }
+.badge { background: var(--gold); color: #333; border-radius: 10px; padding: 1px 7px; font-size: 11px; }
+.badge.pon { background: #e74c3c; color: #fff; }
+.badge.chi { background: #2980b9; color: #fff; }
+
+.hand { display: flex; flex-wrap: wrap; gap: 4px; min-height: 92px; align-items: flex-end; }
+.melds-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; min-height: 0; }
+.meld { display: flex; gap: 2px; background: rgba(0,0,0,.15); border: 1px solid rgba(255,255,255,.2); border-radius: 5px; padding: 3px; cursor: default; }
+.meld.clickable { border-color: #27ae60; cursor: pointer; }
+.meld.clickable:hover { background: rgba(39,174,96,.15); }
+
+.opponents { display: flex; gap: 6px; }
+.opponents .player-box { flex: 1; }
+
+.center { display: flex; align-items: center; justify-content: center; gap: 32px; }
+.pile { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.pile-label { font-size: 11px; color: rgba(255,255,255,.65); }
+.pile-count { font-size: 10px; color: rgba(255,255,255,.45); }
+.pile-empty { width: var(--card-w); height: var(--card-h); border: 2px dashed rgba(255,255,255,.2); border-radius: 7px; }
+
+.msg { background: rgba(0,0,0,.45); border-radius: 7px; padding: 7px 12px; font-size: 13px; text-align: center; min-height: 34px; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 4px 0; }
+.btn { padding: 7px 14px; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 700; transition: transform .12s, opacity .12s; }
+.btn:hover:not(:disabled) { transform: translateY(-2px); }
+.btn:disabled { opacity: .38; cursor: default; }
+.btn-draw { background: #2980b9; color: #fff; }
+.btn-discard { background: #e74c3c; color: #fff; }
+.btn-pub { background: #27ae60; color: #fff; }
+.btn-add { background: #f39c12; color: #fff; }
+.btn-stop { background: #8e44ad; color: #fff; }
+.btn-drop { background: rgba(255,255,255,.2); color: #fff; }
+.btn-big { font-size: 17px; padding: 12px 32px; }
+
+/* ── SIDEBAR ── */
+.scores { background: rgba(0,0,0,.3); border-radius: 8px; padding: 8px; font-size: 12px; }
+.scores h3 { color: var(--gold); margin-bottom: 6px; font-size: 13px; }
+.sc-row { display: flex; justify-content: space-between; padding: 2px 0; }
+.sc-row.winner { color: var(--gold); font-weight: 700; }
+.log-box { background: rgba(0,0,0,.3); border-radius: 8px; padding: 8px; font-size: 11px; flex: 1; overflow-y: auto; max-height: 200px; }
+.log-item { margin-bottom: 2px; color: rgba(255,255,255,.78); }
+.log-item.imp { color: var(--gold); font-weight: 700; }
+.round-label { font-size: 11px; color: rgba(255,255,255,.5); text-align: center; }
+
+/* ── OVERLAYS ── */
+.ov { position: fixed; inset: 0; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; z-index: 90; }
+.ov-box { background: var(--felt); border: 2px solid var(--gold); border-radius: 13px; padding: 24px; max-width: 520px; width: 92%; }
+.ov-box h2 { color: var(--gold); margin-bottom: 10px; }
+.ov-cards { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0; }
+.ov-foot { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+.sc-detail { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.1); font-size: 13px; }
+.sc-final { margin-top: 10px; }
+.sc-final h3 { color: var(--gold); }
+
+/* ── SETUP ── */
+.setup { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; gap: 20px; }
+.setup h1 { font-size: 2.8rem; color: var(--gold); letter-spacing: 2px; }
+.setup p { color: rgba(255,255,255,.7); font-size: 15px; }
+.cnt-btns { display: flex; gap: 14px; }
+.cnt-btn { width: 64px; height: 64px; border-radius: 50%; border: 2.5px solid var(--gold); background: transparent; color: var(--gold); font-size: 1.6rem; cursor: pointer; transition: all .14s; }
+.cnt-btn:hover, .cnt-btn.sel { background: var(--gold); color: #333; }
+
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- SETUP -->
+<div id="setup" class="setup">
+  <h1>🃏 セブンブリッジ</h1>
+  <p>プレイヤー人数を選んでください（あなた＋CPU）</p>
+  <div class="cnt-btns">
+    <button class="cnt-btn" data-n="2">2</button>
+    <button class="cnt-btn sel" data-n="3">3</button>
+    <button class="cnt-btn" data-n="4">4</button>
+  </div>
+  <button class="btn btn-pub btn-big" id="startBtn">ゲーム開始</button>
+</div>
+
+<!-- TABLE -->
+<div id="table" class="table hidden">
+  <div class="main">
+    <div id="opponents" class="opponents"></div>
+    <div class="center">
+      <div class="pile">
+        <div class="pile-label">山札</div>
+        <div id="stockEl" class="card back pile-top" title="山札から引く"></div>
+        <div class="pile-count" id="stockCnt">52枚</div>
+      </div>
+      <div id="msgEl" class="msg" style="max-width:260px;">---</div>
+      <div class="pile">
+        <div class="pile-label">捨て札</div>
+        <div id="discardEl" class="pile-empty"></div>
+        <div class="pile-count" id="discardCnt"></div>
+      </div>
+    </div>
+    <div class="actions" id="actionsEl"></div>
+    <div class="player-box" id="humanBox">
+      <div class="pname" id="humanName">あなた</div>
+      <div class="melds-row" id="humanMelds"></div>
+      <div class="hand" id="humanHand"></div>
+    </div>
+  </div>
+  <div class="sidebar">
+    <div class="scores">
+      <h3>スコア</h3>
+      <div id="scoresEl"></div>
+    </div>
+    <div class="log-box" id="logEl"></div>
+    <div class="round-label" id="roundLabel"></div>
+  </div>
+</div>
+
+<!-- CHI/PON MODAL -->
+<div id="chiponOv" class="ov hidden">
+  <div class="ov-box">
+    <h2 id="cpTitle"></h2>
+    <p id="cpDesc" style="margin-bottom:6px;font-size:13px;"></p>
+    <div class="ov-cards" id="cpDiscard"></div>
+    <div class="ov-cards" id="cpHand"></div>
+    <p id="cpNote" style="font-size:11px;color:rgba(255,255,255,.6);margin-top:6px;"></p>
+    <div class="ov-foot">
+      <button class="btn btn-drop" id="cpNo">いいえ</button>
+      <button class="btn btn-pub" id="cpYes">はい</button>
+    </div>
+  </div>
+</div>
+
+<!-- ROUND END -->
+<div id="roundEndOv" class="ov hidden">
+  <div class="ov-box">
+    <h2 id="reTitle"></h2>
+    <div id="reScores"></div>
+    <div class="ov-foot">
+      <button class="btn btn-pub" id="reNext"></button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ── CONSTANTS ──
+const SUITS = ['S','H','D','C'];
+const SYM = {S:'♠',H:'♥',D:'♦',C:'♣'};
+const COLOR = {S:'black',H:'red',D:'red',C:'black'};
+const RSTR = r => r===1?'A':r===11?'J':r===12?'Q':r===13?'K':String(r);
+
+// ── DECK ──
+function mkDeck() {
+  const d = [];
+  for (const s of SUITS) for (let r=1;r<=13;r++) d.push({s,r});
+  d.push({s:'J',r:0});
+  return d;
+}
+function shuffle(a) {
+  for (let i=a.length-1;i>0;i--) { const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+  return a;
+}
+function cLabel(c) { return c.s==='J'?'JOKER':`${SYM[c.s]}${RSTR(c.r)}`; }
+function cPts(c) {
+  if (c.s==='J') return 0;
+  if (c.r===1||c.r>=11) return 10;
+  return c.r;
+}
+function handScore(hand) {
+  let base=0, sevens=0, jokers=0;
+  for (const c of hand) {
+    if (c.s==='J') { jokers++; continue; }
+    if (c.r===7) sevens++;
+    base += cPts(c);
+  }
+  let tot = base;
+  for (let i=0;i<sevens;i++) tot*=2;
+  for (let i=0;i<jokers;i++) tot*=5;
+  return tot;
+}
+
+// ── MELD VALIDATION ──
+function isSeq(cards) {
+  if (!cards.length) return false;
+  const nonJ = cards.filter(c=>c.s!=='J');
+  const jCnt = cards.length - nonJ.length;
+  if (!nonJ.length) return false;
+  const suit = nonJ[0].s;
+  if (nonJ.some(c=>c.s!==suit)) return false;
+  const ranks = nonJ.map(c=>c.r).sort((a,b)=>a-b);
+  if (new Set(ranks).size !== ranks.length) return false; // duplicate ranks
+
+  const n = cards.length;
+  if (n===1) return nonJ[0].r===7;
+  if (n===2) {
+    if (jCnt===2) return false;
+    if (jCnt===1) return nonJ[0].r===7; // 7+joker
+    // 2 non-jokers: must be adjacent, one must be 7
+    return nonJ.some(c=>c.r===7) && Math.abs(ranks[0]-ranks[1])===1;
+  }
+  // 3+: fill gaps with jokers
+  const minR=ranks[0], maxR=ranks[ranks.length-1];
+  const span=maxR-minR+1;
+  const gaps=span-nonJ.length;
+  if (gaps>jCnt) return false;
+  if (span>13) return false;
+  return true;
+}
+
+function isSet(cards) {
+  if (cards.length<3) return false;
+  const nonJ = cards.filter(c=>c.s!=='J');
+  if (!nonJ.length) return false;
+  const r = nonJ[0].r;
+  return nonJ.every(c=>c.r===r);
+}
+
+function canExtendSeq(meld, card) {
+  return isSeq([...meld.cards, card]);
+}
+function canExtendSet(meld, card) {
+  if (card.s==='J') return true;
+  const r = meld.cards.find(c=>c.s!=='J')?.r;
+  return r !== undefined && card.r === r;
+}
+function canExtend(meld, card) {
+  return meld.type==='seq' ? canExtendSeq(meld, card) : canExtendSet(meld, card);
+}
+
+// Find best melds from hand (greedy)
+function findMelds(hand) {
+  const results = [];
+  // Sets
+  const byRank = {};
+  for (const c of hand) { if (c.s==='J') continue; byRank[c.r]=byRank[c.r]||[]; byRank[c.r].push(c); }
+  const jokers = hand.filter(c=>c.s==='J');
+  for (const [r, cs] of Object.entries(byRank)) {
+    if (cs.length>=3) results.push({type:'set', cards:[...cs]});
+    else if (cs.length===2 && jokers.length) results.push({type:'set', cards:[...cs,jokers[0]]});
+  }
+  // Sequences
+  const bySuit = {};
+  for (const c of hand) { if (c.s==='J') continue; bySuit[c.s]=bySuit[c.s]||[]; bySuit[c.s].push(c); }
+  for (const [suit, cs] of Object.entries(bySuit)) {
+    cs.sort((a,b)=>a.r-b.r);
+    for (let i=0;i<cs.length;i++) {
+      const group=[cs[i]];
+      for (let j=i+1;j<cs.length;j++) {
+        group.push(cs[j]);
+        if (isSeq(group)) results.push({type:'seq', cards:[...group]});
+      }
+    }
+  }
+  return results;
+}
+
+// Can assign all hand cards to existing melds (for Stop)
+function canAssignAll(hand, melds) {
+  if (!hand.length) return true;
+  const [card, ...rest] = hand;
+  for (let i=0;i<melds.length;i++) {
+    if (canExtend(melds[i], card)) {
+      const copy = melds.map((m,mi) => mi===i ? {...m,cards:[...m.cards,card]} : m);
+      if (canAssignAll(rest, copy)) return true;
+    }
+  }
+  return false;
+}
+
+// ── GAME STATE ──
+let G = null;
+function initG(n) {
+  const names = ['あなた','CPU-A','CPU-B','CPU-C'];
+  G = {
+    n, // player count
+    ps: Array.from({length:n}, (_,i) => ({
+      name: names[i], human: i===0,
+      hand: [], melds: [], score: 0, dropped: false
+    })),
+    stock: [], discard: [],
+    cur: 0, dealer: 0,
+    phase: 'draw', // draw | action | discard | pon-wait | chi-wait | end
+    round: 1, turn: 0, firstDone: false,
+    lastDiscP: -1, sel: [], drawnCard: null,
+    log: [], roundScores: [],
+    ponCands: [],
+  };
+}
+
+function log(msg, imp=false) {
+  G.log.unshift({msg,imp});
+  if (G.log.length>60) G.log.pop();
+}
+
+function sortHand(h) {
+  h.sort((a,b) => {
+    if (a.s==='J') return 1; if (b.s==='J') return -1;
+    if (a.s!==b.s) return SUITS.indexOf(a.s)-SUITS.indexOf(b.s);
+    return a.r-b.r;
+  });
+}
+
+// ── DEALER DETERMINATION ──
+function determineDealer(cb) {
+  log('親を決めます...', true);
+  const deck = shuffle(mkDeck());
+  let dealerIdx = -1, idx = 0, startP = 0;
+  while (dealerIdx===-1 && idx<deck.length) {
+    for (let i=0;i<G.n && idx<deck.length;i++) {
+      const p = (startP+i)%G.n;
+      const c = deck[idx++];
+      log(`${G.ps[p].name} → ${cLabel(c)}`);
+      if (c.r===11 && c.s!=='J') { dealerIdx=p; break; }
+    }
+    if (dealerIdx===-1) startP=(startP+G.n)%G.n;
+  }
+  if (dealerIdx===-1) dealerIdx=0;
+  G.dealer = dealerIdx;
+  log(`${G.ps[G.dealer].name} が親になりました！`, true);
+  cb();
+}
+
+// ── DEAL ──
+function dealRound() {
+  G.stock = shuffle(mkDeck());
+  const start = (G.dealer+1)%G.n;
+  for (let r=0;r<7;r++) for (let i=0;i<G.n;i++) G.ps[(start+i)%G.n].hand.push(G.stock.pop());
+  for (const p of G.ps) sortHand(p.hand);
+  G.cur = G.dealer; G.phase='draw'; G.turn=0; G.firstDone=false; G.lastDiscP=-1; G.sel=[];
+  log('カードを配りました', true);
+}
+
+// ── WIN CHECK ──
+function checkWin(pidx) {
+  if (G.ps[pidx].hand.length<=1) { endRound(pidx); return true; }
+  return false;
+}
+
+// ── END ROUND ──
+function endRound(winner) {
+  G.phase='end';
+  log(`ラウンド${G.round}終了！ ${G.ps[winner].name}の上がり`, true);
+  const scores = [];
+  for (let i=0;i<G.n;i++) {
+    if (i===winner) { scores.push(0); continue; }
+    const s = handScore(G.ps[i].hand);
+    G.ps[i].score += s;
+    scores.push(s);
+    log(`${G.ps[i].name}: +${s}点 (手札: ${G.ps[i].hand.map(cLabel).join(' ')})`);
+  }
+  G.roundScores.push(scores);
+  const over = G.round>=10 || G.ps.some(p=>p.score>=100);
+  showRoundEnd(scores, winner, over);
+}
+
+function endStop(pidx) {
+  G.phase='end';
+  log(`${G.ps[pidx].name} ストップ！ -50点`, true);
+  const scores = [];
+  for (let i=0;i<G.n;i++) {
+    if (i===pidx) { G.ps[i].score-=50; scores.push(-50); continue; }
+    const s = handScore(G.ps[i].hand);
+    G.ps[i].score += s;
+    scores.push(s);
+  }
+  G.roundScores.push(scores);
+  const over = G.round>=10 || G.ps.some(p=>p.score>=100);
+  showRoundEnd(scores, pidx, over);
+}
+
+function nextRound() {
+  G.round++;
+  G.dealer=(G.dealer+1)%G.n;
+  for (const p of G.ps) { p.hand=[]; p.melds=[]; p.dropped=false; }
+  G.stock=[]; G.discard=[]; G.sel=[]; G.drawnCard=null; G.ponCands=[];
+  dealRound();
+  render();
+  if (!G.ps[G.cur].human) setTimeout(cpuTurn, 900);
+}
+
+// ── NEXT PLAYER ──
+function advance(fromP) {
+  let nxt = (fromP+1)%G.n;
+  let tries=0;
+  while (G.ps[nxt].dropped && tries<G.n) { nxt=(nxt+1)%G.n; tries++; }
+  const active = G.ps.filter(p=>!p.dropped);
+  if (active.length<=1) { endRound(G.ps.findIndex(p=>!p.dropped)); return; }
+  G.cur=nxt; G.turn++; if (G.turn>=G.n) G.firstDone=true;
+  G.phase='draw'; G.sel=[]; render();
+  if (!G.ps[G.cur].human) setTimeout(cpuTurn, 850);
+}
+
+// ── POST-DISCARD (Chi/Pon check) ──
+function postDiscard() {
+  const top = G.discard[G.discard.length-1];
+  const from = G.lastDiscP;
+
+  // Pon: anyone (except discarder)
+  const ponCands = [];
+  for (let i=0;i<G.n;i++) {
+    if (i===from || G.ps[i].dropped) continue;
+    const same = G.ps[i].hand.filter(c=>c.s!=='J'&&c.r===top.r);
+    if (same.length>=2) ponCands.push(i);
+  }
+
+  if (ponCands.length) {
+    // Joker holder wins pon tie
+    let winner = ponCands[0];
+    if (ponCands.length>1) {
+      const jh = ponCands.find(i=>G.ps[i].hand.some(c=>c.s==='J'));
+      if (jh!==undefined) winner=jh;
+    }
+    if (winner===0) {
+      // Ask human
+      G.phase='pon-wait'; G.ponCands=ponCands;
+      showPonModal(top, ponCands);
+    } else {
+      doCpuPon(winner, top);
+    }
+    return;
+  }
+
+  // Chi: only next player in turn order, only sequences, only after 1st round
+  if (G.firstDone) {
+    const nxt = (from+1)%G.n;
+    if (!G.ps[nxt].dropped && canChiWith(G.ps[nxt].hand, top)) {
+      if (nxt===0) {
+        G.phase='chi-wait';
+        showChiOfferModal(top);
+      } else {
+        cpuDecideChi(nxt, top);
+      }
+      return;
+    }
+  }
+
+  advance(from);
+}
+
+function canChiWith(hand, card) {
+  if (card.s==='J') return false;
+  // Check if card + any 1-2 cards from hand form a valid sequence
+  for (let i=0;i<hand.length;i++) {
+    if (isSeq([hand[i],card])) return true;
+    for (let j=i+1;j<hand.length;j++) {
+      if (isSeq([hand[i],hand[j],card])) return true;
+    }
+  }
+  return false;
+}
+
+// ── HUMAN ACTIONS ──
+function hDraw() {
+  if (G.cur!==0||G.phase!=='draw') return;
+  if (!G.stock.length) reshuffleStock();
+  if (!G.stock.length) { setMsg('山札がありません'); return; }
+  const c = G.stock.pop();
+  G.ps[0].hand.push(c);
+  G.drawnCard = c;
+  sortHand(G.ps[0].hand);
+  log(`あなたがカードを引きました`);
+  G.phase='action'; render();
+}
+
+function reshuffleStock() {
+  if (G.discard.length<=1) return;
+  const top = G.discard.pop();
+  G.stock = shuffle(G.discard);
+  G.discard = [top];
+  log('山札を再シャッフル');
+}
+
+function hSelectCard(i) {
+  if (G.cur!==0) return;
+  if (G.phase==='discard') { hDiscard(i); return; }
+  if (G.phase!=='action') return;
+  const idx = G.sel.indexOf(i);
+  if (idx!==-1) G.sel.splice(idx,1); else G.sel.push(i);
+  render();
+}
+
+function hDiscard(i) {
+  if (G.cur!==0||(G.phase!=='action'&&G.phase!=='discard')) return;
+  const c = G.ps[0].hand.splice(i,1)[0];
+  G.discard.push(c); G.lastDiscP=0;
+  log(`あなたが ${cLabel(c)} を捨てました`);
+  G.sel=[]; G.drawnCard=null;
+  if (checkWin(0)) return;
+  postDiscard();
+}
+
+function hPublishSelected() {
+  const sel = [...G.sel].sort((a,b)=>a-b);
+  const cards = sel.map(i=>G.ps[0].hand[i]);
+  if (!isSeq(cards)&&!isSet(cards)) { setMsg('有効な組み合わせではありません'); return; }
+  const type = isSeq(cards)?'seq':'set';
+  const meld = {type, cards:[...cards]};
+  G.ps[0].melds.push(meld);
+  for (const i of sel.slice().reverse()) G.ps[0].hand.splice(i,1);
+  log(`あなたが${type==='seq'?'シークエンス':'同位札'}を公開！`, true);
+  G.sel=[];
+  if (G.ps[0].hand.length<=1) { endRound(0); return; }
+  render();
+}
+
+function hAddToMeld(pIdx, mIdx) {
+  if (G.sel.length!==1) return;
+  const cardIdx = G.sel[0];
+  const card = G.ps[0].hand[cardIdx];
+  const meld = G.ps[pIdx].melds[mIdx];
+  if (!canExtend(meld, card)) { setMsg('追加できません'); return; }
+  meld.cards.push(card);
+  if (meld.type==='seq') meld.cards.sort((a,b)=>a.s==='J'?1:b.s==='J'?-1:a.r-b.r);
+  G.ps[0].hand.splice(cardIdx,1);
+  log(`あなたが ${cLabel(card)} を追加`);
+  G.sel=[];
+  if (G.ps[0].hand.length<=1) { endRound(0); return; }
+  render();
+}
+
+function hStop() {
+  const allMelds = G.ps.flatMap(p=>p.melds);
+  if (!allMelds.length) { setMsg('公開された組み合わせがありません'); return; }
+  if (!canAssignAll(G.ps[0].hand, allMelds)) { setMsg('手札を全て追加することはできません'); return; }
+  endStop(0);
+}
+
+function hDrop() {
+  G.ps[0].dropped=true;
+  log('あなたがドロップしました', true);
+  const active = G.ps.filter(p=>!p.dropped);
+  if (active.length===1) { endRound(G.ps.findIndex(p=>!p.dropped)); return; }
+  advance(0);
+}
+
+// ── CPU AI ──
+function cpuTurn() {
+  const p = G.ps[G.cur];
+  if (p.human||p.dropped||G.phase!=='draw') return;
+  if (!G.stock.length) reshuffleStock();
+  if (!G.stock.length) { p.dropped=true; log(`${p.name}がドロップ（山札なし）`); advance(G.cur); return; }
+
+  p.hand.push(G.stock.pop());
+  sortHand(p.hand);
+  log(`${p.name}がカードを引きました`);
+
+  // Declare melds repeatedly
+  let changed=true;
+  while(changed) {
+    changed=false;
+    const melds=findMelds(p.hand);
+    if (melds.length) {
+      const best=melds.reduce((a,b)=>b.cards.length>a.cards.length?b:a);
+      for (const c of best.cards) { const i=p.hand.indexOf(c); if(i!==-1) p.hand.splice(i,1); }
+      p.melds.push(best);
+      log(`${p.name}が${best.type==='seq'?'シークエンス':'同位札'}を公開！`, true);
+      changed=true;
+    }
+  }
+
+  // Add to any meld
+  const allMelds = G.ps.flatMap(pp=>pp.melds);
+  for (const c of [...p.hand]) {
+    for (const m of allMelds) {
+      if (canExtend(m,c)) {
+        p.hand.splice(p.hand.indexOf(c),1);
+        m.cards.push(c);
+        if (m.type==='seq') m.cards.sort((a,b)=>a.s==='J'?1:b.s==='J'?-1:a.r-b.r);
+        log(`${p.name}が${cLabel(c)}を追加`);
+        break;
+      }
+    }
+  }
+
+  if (!p.hand.length) { render(); endRound(G.cur); return; }
+
+  // Discard worst card
+  const disc = cpuPick(p);
+  p.hand.splice(p.hand.indexOf(disc),1);
+  G.discard.push(disc); G.lastDiscP=G.cur;
+  log(`${p.name}が${cLabel(disc)}を捨てました`);
+
+  if (checkWin(G.cur)) return;
+  render();
+  postDiscard();
+}
+
+function cpuPick(p) {
+  // Score each card: higher = more expendable
+  return p.hand.reduce((worst, c) => {
+    const pts = cPts(c) + (c.r===7?4:0) + (c.s==='J'?20:0);
+    const util = p.hand.filter(o=>o!==c&&(
+      (c.s!=='J'&&o.s!=='J'&&c.r===o.r) ||
+      (c.s!=='J'&&o.s===c.s&&Math.abs(c.r-o.r)<=2)
+    )).length * 5;
+    const score = pts - util;
+    return score > (cPts(worst)+(worst.r===7?4:0)+(worst.s==='J'?20:0)-p.hand.filter(o=>o!==worst&&(
+      (worst.s!=='J'&&o.s!=='J'&&worst.r===o.r)||(worst.s!=='J'&&o.s===worst.s&&Math.abs(worst.r-o.r)<=2)
+    )).length*5) ? c : worst;
+  });
+}
+
+function cpuDecideChi(pIdx, top) {
+  const p = G.ps[pIdx];
+  // Find a valid chi combo
+  let chiCards = null;
+  outer: for (let i=0;i<p.hand.length;i++) {
+    if (isSeq([p.hand[i],top])) { chiCards=[p.hand[i]]; break; }
+    for (let j=i+1;j<p.hand.length;j++) {
+      if (isSeq([p.hand[i],p.hand[j],top])) { chiCards=[p.hand[i],p.hand[j]]; break outer; }
+    }
+  }
+  if (!chiCards || Math.random()<0.35) { advance(G.lastDiscP); return; }
+  G.discard.pop();
+  for (const c of chiCards) p.hand.splice(p.hand.indexOf(c),1);
+  p.melds.push({type:'seq', cards:[...chiCards,top]});
+  log(`${p.name}がチー！`, true);
+  const disc=cpuPick(p);
+  p.hand.splice(p.hand.indexOf(disc),1);
+  G.discard.push(disc); G.lastDiscP=pIdx;
+  log(`${p.name}が${cLabel(disc)}を捨てました`);
+  if (checkWin(pIdx)) return;
+  render();
+  postDiscard();
+}
+
+function doCpuPon(pIdx, top) {
+  const p = G.ps[pIdx];
+  const same = p.hand.filter(c=>c.s!=='J'&&c.r===top.r);
+  G.discard.pop();
+  p.hand.splice(p.hand.indexOf(same[0]),1);
+  p.hand.splice(p.hand.indexOf(same[1]),1);
+  p.melds.push({type:'set', cards:[same[0],same[1],top]});
+  log(`${p.name}がポン！`, true);
+  const disc=cpuPick(p);
+  p.hand.splice(p.hand.indexOf(disc),1);
+  G.discard.push(disc); G.lastDiscP=pIdx;
+  log(`${p.name}が${cLabel(disc)}を捨てました`);
+  if (checkWin(pIdx)) return;
+  render();
+  postDiscard();
+}
+
+// ── MODALS ──
+function mkCardEl(c, small=false, selected=false) {
+  const el=document.createElement('div');
+  if (!c) { el.className='card back'+(small?' sm':''); return el; }
+  if (c.s==='J') {
+    el.className='card jok'+(small?' sm':'')+(selected?' selected':'');
+    el.innerHTML=`<div class="cr">★</div><div class="cs">JOKER</div><div class="cb">★</div>`;
+  } else {
+    el.className=`card ${COLOR[c.s]}`+(small?' sm':'')+(selected?' selected':'');
+    el.innerHTML=`<div class="cr">${RSTR(c.r)}<br>${SYM[c.s]}</div><div class="cs">${SYM[c.s]}</div><div class="cb">${RSTR(c.r)}<br>${SYM[c.s]}</div>`;
+  }
+  return el;
+}
+
+function showPonModal(top, cands) {
+  const ov=document.getElementById('chiponOv');
+  document.getElementById('cpTitle').textContent='ポン';
+  document.getElementById('cpDesc').textContent=`${cLabel(top)} をポンしますか？`;
+  document.getElementById('cpDiscard').innerHTML='';
+  document.getElementById('cpDiscard').appendChild(mkCardEl(top));
+  document.getElementById('cpHand').innerHTML='';
+  document.getElementById('cpNote').textContent='同じ数字のカード2枚と合わせて3枚組を公開できます';
+  ov.classList.remove('hidden');
+
+  document.getElementById('cpYes').onclick=()=>{
+    ov.classList.add('hidden');
+    const p=G.ps[0];
+    const same=p.hand.filter(c=>c.s!=='J'&&c.r===top.r);
+    G.discard.pop();
+    p.hand.splice(p.hand.indexOf(same[0]),1);
+    p.hand.splice(p.hand.indexOf(same[1]),1);
+    p.melds.push({type:'set',cards:[same[0],same[1],top]});
+    log('あなたがポン！', true);
+    G.phase='action'; G.sel=[]; render();
+  };
+  document.getElementById('cpNo').onclick=()=>{
+    ov.classList.add('hidden');
+    const rest=cands.filter(i=>i!==0);
+    if (rest.length) { doCpuPon(rest[0],top); return; }
+    // Check chi
+    if (G.firstDone) {
+      const nxt=(G.lastDiscP+1)%G.n;
+      if (!G.ps[nxt].dropped && canChiWith(G.ps[nxt].hand, top)) {
+        if (nxt===0) { G.phase='chi-wait'; showChiOfferModal(top); return; }
+        cpuDecideChi(nxt, top); return;
+      }
+    }
+    advance(G.lastDiscP);
+  };
+}
+
+function showChiOfferModal(top) {
+  const ov=document.getElementById('chiponOv');
+  document.getElementById('cpTitle').textContent='チー';
+  document.getElementById('cpDesc').textContent=`${cLabel(top)} をチーしますか？`;
+  document.getElementById('cpDiscard').innerHTML='';
+  document.getElementById('cpDiscard').appendChild(mkCardEl(top));
+  document.getElementById('cpNote').textContent='次に手札からカードを選んでシークエンスを完成させます';
+
+  const handEl=document.getElementById('cpHand');
+  handEl.innerHTML='';
+  const p=G.ps[0];
+  const selSet=new Set();
+
+  const refresh=()=>{
+    handEl.innerHTML='';
+    p.hand.forEach((c,i)=>{
+      const el=mkCardEl(c,false,selSet.has(i));
+      el.onclick=()=>{ if(selSet.has(i)) selSet.delete(i); else selSet.add(i); refresh(); };
+      handEl.appendChild(el);
+    });
+  };
+  refresh();
+  ov.classList.remove('hidden');
+
+  document.getElementById('cpYes').onclick=()=>{
+    const chosen=[...selSet].map(i=>p.hand[i]);
+    const group=[...chosen,top];
+    if (!isSeq(group)) { document.getElementById('cpNote').textContent='有効なシークエンスではありません。カードを選び直してください'; return; }
+    G.discard.pop();
+    [...selSet].sort((a,b)=>b-a).forEach(i=>p.hand.splice(i,1));
+    p.melds.push({type:'seq',cards:group});
+    log('あなたがチー！', true);
+    ov.classList.add('hidden');
+    G.cur=0; G.phase='action'; G.sel=[]; render();
+  };
+  document.getElementById('cpNo').onclick=()=>{
+    ov.classList.add('hidden');
+    advance(G.lastDiscP);
+  };
+}
+
+// ── ROUND END ──
+function showRoundEnd(scores, winner, over) {
+  render();
+  const ov=document.getElementById('roundEndOv');
+  document.getElementById('reTitle').textContent=over?'ゲーム終了！':`ラウンド ${G.round} 終了`;
+  const sc=document.getElementById('reScores');
+  sc.innerHTML='';
+  for (let i=0;i<G.n;i++) {
+    const row=document.createElement('div'); row.className='sc-detail';
+    const s=scores[i];
+    row.innerHTML=`<span>${G.ps[i].name}${i===winner?' 🏆':''}</span><span>このR: ${s>=0?'+':''}${s}点</span><span>計: ${G.ps[i].score}点</span>`;
+    sc.appendChild(row);
+  }
+  if (over) {
+    const fin=document.createElement('div'); fin.className='sc-final';
+    fin.innerHTML='<h3>最終順位</h3>';
+    [...G.ps].sort((a,b)=>a.score-b.score).forEach((p,i)=>{
+      const r=document.createElement('div'); r.className='sc-detail';
+      r.innerHTML=`<span>${i+1}位: ${p.name}</span><span>${p.score}点</span>`;
+      fin.appendChild(r);
+    });
+    sc.appendChild(fin);
+    const btn=document.getElementById('reNext');
+    btn.textContent='もう一度プレイ';
+    btn.onclick=()=>{ ov.classList.add('hidden'); document.getElementById('table').classList.add('hidden'); document.getElementById('setup').classList.remove('hidden'); };
+  } else {
+    const btn=document.getElementById('reNext');
+    btn.textContent='次のラウンドへ';
+    btn.onclick=()=>{ ov.classList.add('hidden'); nextRound(); };
+  }
+  ov.classList.remove('hidden');
+}
+
+// ── RENDER ──
+function setMsg(t) { document.getElementById('msgEl').textContent=t; }
+
+function render() {
+  if (!G) return;
+
+  // Opponents
+  const oppEl=document.getElementById('opponents');
+  oppEl.innerHTML='';
+  for (let i=1;i<G.n;i++) {
+    const p=G.ps[i];
+    const active=G.cur===i&&(G.phase==='draw'||G.phase==='action');
+    const box=document.createElement('div');
+    box.className='player-box'+(active?' active':'')+(p.dropped?' dropped':'');
+
+    const nameDiv=document.createElement('div'); nameDiv.className='pname';
+    nameDiv.textContent=`${p.name} (${p.hand.length}枚)`;
+    if (active) { const b=document.createElement('span'); b.className='badge'; b.textContent='▶'; nameDiv.appendChild(b); }
+    if (p.dropped) { const b=document.createElement('span'); b.className='badge'; b.textContent='DROP'; nameDiv.appendChild(b); }
+    box.appendChild(nameDiv);
+
+    // Melds
+    if (p.melds.length) {
+      const mr=document.createElement('div'); mr.className='melds-row';
+      p.melds.forEach((m,mi)=>{
+        const mel=document.createElement('div'); mel.className='meld';
+        // If human has 1 selected card and it can extend this meld, make it clickable
+        if (G.cur===0&&G.phase==='action'&&G.sel.length===1) {
+          const card=G.ps[0].hand[G.sel[0]];
+          if (canExtend(m,card)) { mel.className='meld clickable'; mel.onclick=()=>hAddToMeld(i,mi); }
+        }
+        m.cards.forEach(c=>mel.appendChild(mkCardEl(c,true)));
+        mr.appendChild(mel);
+      });
+      box.appendChild(mr);
+    }
+
+    const hnd=document.createElement('div'); hnd.className='hand';
+    for (let j=0;j<Math.min(p.hand.length,10);j++) hnd.appendChild(mkCardEl(null,true));
+    box.appendChild(hnd);
+    oppEl.appendChild(box);
+  }
+
+  // Stock
+  const stEl=document.getElementById('stockEl');
+  document.getElementById('stockCnt').textContent=`${G.stock.length}枚`;
+  if (G.cur===0&&G.phase==='draw') { stEl.style.opacity='1'; stEl.style.cursor='pointer'; stEl.onclick=hDraw; }
+  else { stEl.style.opacity='0.55'; stEl.style.cursor='default'; stEl.onclick=null; }
+
+  // Discard
+  const dEl=document.getElementById('discardEl');
+  dEl.innerHTML=''; dEl.className='';
+  const dCnt=document.getElementById('discardCnt');
+  if (G.discard.length) {
+    const top=G.discard[G.discard.length-1];
+    const cel=mkCardEl(top);
+    cel.classList.add('pile-top');
+    // Chi click on discard
+    if (G.cur===0&&G.phase==='draw'&&G.firstDone) {
+      const prev=(0-1+G.n)%G.n;
+      if (G.lastDiscP===prev&&canChiWith(G.ps[0].hand,top)) {
+        cel.title='クリックしてチー'; cel.style.outline='3px solid #2980b9';
+        cel.onclick=()=>{ G.phase='chi-wait'; showChiOfferModal(top); };
+      }
+    }
+    dEl.appendChild(cel);
+    dCnt.textContent=`${G.discard.length}枚`;
+  } else {
+    dEl.className='pile-empty'; dCnt.textContent='';
+  }
+
+  // Message
+  if (G.phase==='draw'&&G.cur===0) setMsg('山札から引くか、チー可能なら捨て札をクリック');
+  else if (G.phase==='action'&&G.cur===0) setMsg('カードを選択して操作するか、捨てるカードを選んでください');
+  else if (G.phase==='discard'&&G.cur===0) setMsg('捨てるカードをクリック');
+  else if (G.phase!=='end') setMsg(`${G.ps[G.cur].name} のターン...`);
+
+  // Actions
+  renderActions();
+
+  // Human box
+  const hbox=document.getElementById('humanBox');
+  hbox.className='player-box'+(G.cur===0&&G.phase!=='end'?' active':'');
+  document.getElementById('humanName').textContent=`あなた (手札:${G.ps[0].hand.length}枚 / 計:${G.ps[0].score}点)`;
+
+  // Human melds
+  const hmEl=document.getElementById('humanMelds');
+  hmEl.innerHTML='';
+  G.ps[0].melds.forEach((m,mi)=>{
+    const mel=document.createElement('div'); mel.className='meld';
+    m.cards.forEach(c=>mel.appendChild(mkCardEl(c,true)));
+    hmEl.appendChild(mel);
+  });
+
+  // Human hand
+  const hhEl=document.getElementById('humanHand');
+  hhEl.innerHTML='';
+  const card0 = G.ps[0].hand;
+  card0.forEach((c,i)=>{
+    const el=mkCardEl(c,false,G.sel.includes(i));
+    if (G.cur===0&&(G.phase==='action'||G.phase==='discard')) el.onclick=()=>hSelectCard(i);
+    // Highlight addable cards in action phase
+    if (G.cur===0&&G.phase==='action'&&G.sel.length===0) {
+      const allM=G.ps.flatMap(p=>p.melds);
+      if (allM.some(m=>canExtend(m,c))) el.classList.add('addable');
+    }
+    hhEl.appendChild(el);
+  });
+
+  // Scores
+  const scEl=document.getElementById('scoresEl');
+  scEl.innerHTML='';
+  for (const p of G.ps) {
+    const r=document.createElement('div'); r.className='sc-row';
+    r.innerHTML=`<span>${p.name}</span><span>${p.score}点</span>`;
+    scEl.appendChild(r);
+  }
+
+  // Log
+  const lg=document.getElementById('logEl');
+  lg.innerHTML=G.log.map(e=>`<div class="log-item${e.imp?' imp':''}">${e.msg}</div>`).join('');
+
+  document.getElementById('roundLabel').textContent=`ラウンド ${G.round} / 10`;
+}
+
+function renderActions() {
+  const el=document.getElementById('actionsEl'); el.innerHTML='';
+  if (G.cur!==0||G.phase==='end') return;
+
+  const mk=(txt,cls,fn,dis=false)=>{
+    const b=document.createElement('button');
+    b.className=`btn ${cls}`; b.textContent=txt; b.disabled=dis;
+    if (fn) b.onclick=fn;
+    el.appendChild(b); return b;
+  };
+
+  if (G.phase==='draw') {
+    mk('山札から引く','btn-draw',hDraw);
+    mk('ドロップ','btn-drop',hDrop);
+  }
+
+  if (G.phase==='action') {
+    // Discard selected or enter discard mode
+    if (G.sel.length===1) {
+      mk('選択カードを捨てる','btn-discard',()=>hDiscard(G.sel[0]));
+    } else {
+      mk('捨てるカードを選ぶ','btn-discard',()=>{ G.phase='discard'; render(); });
+    }
+
+    // Publish selected as meld
+    if (G.sel.length>=1) {
+      const cards=G.sel.map(i=>G.ps[0].hand[i]);
+      const valid=isSeq(cards)||isSet(cards);
+      mk(`選択を公開 (${G.sel.length}枚)`,'btn-pub',hPublishSelected,!valid);
+    }
+
+    // Add to meld buttons (1 card selected)
+    if (G.sel.length===1) {
+      const card=G.ps[0].hand[G.sel[0]];
+      G.ps.forEach((p,pi)=>{
+        p.melds.forEach((m,mi)=>{
+          if (canExtend(m,card)) {
+            const who=pi===0?'自分':p.name;
+            mk(`${who}の${m.type==='seq'?'シークエンス':'同位札'}に追加`,'btn-add',()=>hAddToMeld(pi,mi));
+          }
+        });
+      });
+    }
+
+    // Stop
+    const allM=G.ps.flatMap(p=>p.melds);
+    if (allM.length&&G.ps[0].hand.length) mk('ストップ (-50点)','btn-stop',hStop);
+
+    mk('ドロップ','btn-drop',hDrop);
+  }
+
+  if (G.phase==='discard') {
+    const b=document.createElement('button');
+    b.className='btn btn-drop'; b.textContent='キャンセル';
+    b.onclick=()=>{ G.phase='action'; render(); };
+    el.appendChild(b);
+  }
+}
+
+// ── SETUP EVENTS ──
+let chosenN=3;
+document.querySelectorAll('.cnt-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.cnt-btn').forEach(b=>b.classList.remove('sel'));
+    btn.classList.add('sel');
+    chosenN=parseInt(btn.dataset.n);
+  });
+});
+
+document.getElementById('startBtn').addEventListener('click',()=>{
+  document.getElementById('setup').classList.add('hidden');
+  document.getElementById('table').classList.remove('hidden');
+  initG(chosenN);
+  determineDealer(()=>{
+    dealRound();
+    render();
+    if (!G.ps[G.cur].human) setTimeout(cpuTurn,1000);
+  });
+});
+</script>
+</body>
+</html>
