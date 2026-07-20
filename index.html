@@ -130,6 +130,21 @@ body { background: var(--felt); color: #fff; font-family: 'Segoe UI', sans-serif
 .cnt-btn:hover, .cnt-btn.sel { background: var(--gold); color: #333; }
 
 .hidden { display: none !important; }
+
+/* ── MOBILE ── */
+@media (max-width: 760px) {
+  :root { --card-w: 46px; --card-h: 69px; }
+  .table { grid-template-columns: 1fr; }
+  .main { grid-column: 1; }
+  .sidebar { grid-column: 1; grid-row: auto; }
+  .opponents { flex-direction: column; }
+  .center { gap: 14px; }
+  .msg { font-size: 12px; }
+  .btn { padding: 9px 12px; font-size: 12px; }
+  .card .cs { font-size: 17px; }
+  .hand { min-height: 74px; }
+  .log-box { max-height: 120px; }
+}
 </style>
 </head>
 <body>
@@ -740,12 +755,15 @@ function showPonModal(top, cands) {
     p.hand.splice(p.hand.indexOf(same[1]),1);
     p.melds.push({type:'set',cards:[same[0],same[1],top]});
     log('あなたがポン！', true);
-    G.phase='action'; G.sel=[]; render();
+    G.cur=0; G.phase='action'; G.sel=[]; render();
   };
   document.getElementById('cpNo').onclick=()=>{
     ov.classList.add('hidden');
     const rest=cands.filter(i=>i!==0);
-    if (rest.length) { doCpuPon(rest[0],top); return; }
+    if (rest.length) {
+      const jh=rest.find(i=>G.ps[i].hand.some(c=>c.s==='J'));
+      doCpuPon(jh!==undefined?jh:rest[0],top); return;
+    }
     // Check chi
     if (G.firstDone) {
       const nxt=(G.lastDiscP+1)%G.n;
